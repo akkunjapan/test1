@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>将棋道場 大会・レーティング試作版</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans JP",sans-serif;background:#f4f5f7;color:#222}
+header{background:#222;color:#fff;padding:18px 24px}
+header h1{margin:0;font-size:22px}
+header p{margin:5px 0 0;color:#ccc;font-size:13px}
+nav{display:flex;gap:6px;background:#fff;padding:10px 16px;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:5}
+nav button{border:0;background:#eee;padding:10px 16px;border-radius:7px;cursor:pointer;font-weight:600}
+nav button.active{background:#333;color:#fff}
+main{max-width:1200px;margin:20px auto;padding:0 16px}
+.panel{display:none}.panel.active{display:block}
+.card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px #0000000d}
+h2{font-size:19px;margin:0 0 14px}
+h3{font-size:16px;margin:16px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+input,select{width:100%;padding:9px;border:1px solid #bbb;border-radius:6px;font-size:14px}
+button.primary{background:#333;color:#fff;border:0;padding:10px 16px;border-radius:7px;cursor:pointer}
+button.danger{background:#a22;color:#fff;border:0;padding:7px 10px;border-radius:6px;cursor:pointer}
+button.small{border:1px solid #aaa;background:#fff;padding:6px 10px;border-radius:6px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#f0f0f0}
+.num{text-align:right}
+.badge{display:inline-block;padding:3px 8px;border-radius:20px;background:#eee;font-size:12px}
+.win{color:#176b2b;font-weight:700}.lose{color:#a22;font-weight:700}
+.match{display:grid;grid-template-columns:1fr 90px 1fr;gap:10px;align-items:center;border:1px solid #ddd;border-radius:9px;padding:12px;margin-bottom:10px}
+.player{text-align:center}.player strong{font-size:17px}.vs{text-align:center;color:#777;font-size:12px}
+.result-buttons{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin-top:7px}
+.result-buttons button{border:1px solid #aaa;background:#fff;padding:5px 9px;border-radius:5px;cursor:pointer}
+.result-buttons button.selected{background:#333;color:#fff}
+.notice{background:#fff8d8;border:1px solid #eadb86;padding:10px;border-radius:7px;font-size:13px}
+.stat{display:flex;gap:20px;flex-wrap:wrap}
+.statbox{background:#f7f7f7;padding:12px 18px;border-radius:8px;min-width:130px}
+.statbox b{display:block;font-size:22px}
+.empty{color:#777;text-align:center;padding:20px}
+@media(max-width:700px){.match{grid-template-columns:1fr}.vs{display:none}}
+
+@media print{
+  body{background:#fff}
+  header,nav,main{display:none!important}
+  #printArea{display:block!important}
+}
+#printArea{display:none}
+.print-page{font-family:Arial,"Noto Sans JP",sans-serif;color:#111;background:#fff;padding:18mm 15mm;max-width:210mm;margin:0 auto}
+.print-page h1{text-align:center;font-size:22px;margin:0 0 5px}
+.print-page .date{text-align:center;color:#555;margin-bottom:18px;font-size:12px}
+.print-page h2{font-size:16px;border-bottom:2px solid #222;padding-bottom:5px;margin:18px 0 8px}
+.print-page table{width:100%;border-collapse:collapse;font-size:12px}
+.print-page th,.print-page td{border:1px solid #555;padding:6px 7px}
+.print-page th{background:#eee}
+.print-page .right{text-align:right}
+.print-page .center{text-align:center}
+.print-page .footer{margin-top:20px;text-align:right;font-size:10px;color:#666}
+
+</style>
+</head>
+<body>
+<header>
+<h1>将棋道場 大会・レーティングシステム</h1>
+<p>試作版 v0.1 ― ブラウザだけで動作・データはこの端末に保存</p>
+</header>
+<nav id="nav">
+<button data-tab="dashboard" class="active">ダッシュボード</button>
+<button data-tab="players">参加者</button>
+<button data-tab="tournament">大会・対局</button>
+<button data-tab="ranking">ランキング</button>
+</nav>
+
+<main>
+<section id="dashboard" class="panel active">
+<div class="card">
+<h2>大会ダッシュボード</h2>
+<div class="stat">
+<div class="statbox">登録者<b id="statPlayers">0</b>名</div>
+<div class="statbox">対局数<b id="statGames">0</b>局</div>
+<div class="statbox">平均R<b id="statRating">0</b></div>
+</div>
+</div>
+<div class="card">
+<h2>この試作版でできること</h2>
+<ul>
+<li>参加者の登録・削除</li>
+<li>大会の参加者を選択して対戦カードを自動作成</li>
+<li>勝敗を入力するとElo方式でレーティングを自動計算</li>
+<li>大会順位とレーティングランキングを表示</li>
+<li>データはブラウザのlocalStorageに保存</li>
+</ul>
+<div class="notice">現在は「試作版」です。大会で本運用する前に、レーティング方式・組み合わせ方式・同率順位処理などを確定してください。</div>
+</div>
+</section>
+
+<section id="players" class="panel">
+<div class="card">
+<h2>参加者登録</h2>
+<div class="grid">
+<div><label>氏名</label><input id="playerName" placeholder="例：山田 太郎"></div>
+<div><label>初期レーティング</label><input id="playerRating" type="number" value="1500"></div>
+<div style="align-self:end"><button class="primary" onclick="addPlayer()">参加者を登録</button></div>
+</div>
+</div>
+<div class="card">
+<h2>参加者一覧</h2>
+<div id="playerTable"></div>
+</div>
+</section>
+
+<section id="tournament" class="panel">
+<div class="card">
+<h2>大会設定</h2>
+<div class="grid">
+<div><label>大会名</label><input id="tName" value="第1回 道場大会"></div>
+<div><label>ラウンド</label><select id="round"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+<div style="align-self:end"><button class="primary" onclick="makeRound()">対戦カード作成</button></div>
+</div>
+<p class="notice">参加者一覧から大会参加者を選択してから「対戦カード作成」を押してください。</p>
+<div id="participantSelect"></div>
+</div>
+<div class="card">
+<h2 id="matchTitle">対戦カード</h2>
+<div id="matches"><div class="empty">まだ対戦カードがありません。</div></div>
+</div>
+</section>
+
+<section id="ranking" class="panel">
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<h2 style="margin:0">レーティングランキング</h2>
+<button class="primary" onclick="printResults()">大会結果を印刷</button>
+</div>
+<div id="rankingTable"></div>
+</div>
+<div class="card">
+<h2>大会順位</h2>
+<div id="standingsTable"></div>
+</div>
+</section>
+</main>
+
+
+<div id="printArea"></div>
+
+<script>
+const KEY="shogiRatingPrototypeV01";
+let state=JSON.parse(localStorage.getItem(KEY)||"null")||{
+ players:[
+  {id:1,name:"山田 太郎",rating:1600,w:0,l:0,d:0,games:0},
+  {id:2,name:"佐藤 一郎",rating:1550,w:0,l:0,d:0,games:0},
+  {id:3,name:"鈴木 健太",rating:1500,w:0,l:0,d:0,games:0},
+  {id:4,name:"田中 翔",rating:1450,w:0,l:0,d:0,games:0},
+  {id:5,name:"高橋 優",rating:1400,w:0,l:0,d:0,games:0},
+  {id:6,name:"中村 誠",rating:1350,w:0,l:0,d:0,games:0}
+ ],
+ matches:[],
+ matchHistory:[],
+ selected:[1,2,3,4,5,6],
+ tournamentName:"第1回 道場大会",
+ round:1
+};
+if(!state.matchHistory) state.matchHistory=[];
+let nextId=()=>Math.max(0,...state.players.map(p=>p.id))+1;
+function save(){localStorage.setItem(KEY,JSON.stringify(state));renderAll()}
+function player(id){return state.players.find(p=>p.id==id)}
+function showTab(id){
+ document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelector(`[data-tab="${id}"]`).classList.add("active");
+ renderAll();
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+
+function addPlayer(){
+ const name=document.getElementById("playerName").value.trim();
+ const rating=Number(document.getElementById("playerRating").value)||1500;
+ if(!name)return alert("氏名を入力してください。");
+ state.players.push({id:nextId(),name,rating,w:0,l:0,d:0,games:0});
+ document.getElementById("playerName").value="";
+ save();
+}
+function removePlayer(id){
+ if(!confirm("この参加者を削除しますか？"))return;
+ state.players=state.players.filter(p=>p.id!=id);
+ state.selected=state.selected.filter(x=>x!=id);
+ save();
+}
+function renderPlayers(){
+ let h="<table><tr><th>氏名</th><th class='num'>R</th><th>成績</th><th>対局</th><th></th></tr>";
+ state.players.slice().sort((a,b)=>b.rating-a.rating).forEach(p=>{
+  h+=`<tr><td>${esc(p.name)}</td><td class="num">${Math.round(p.rating)}</td><td>${p.w}勝 ${p.l}敗 ${p.d}分</td><td>${p.games}</td><td><button class="danger" onclick="removePlayer(${p.id})">削除</button></td></tr>`;
+ });
+ h+="</table>"; document.getElementById("playerTable").innerHTML=h;
+}
+function renderParticipantSelect(){
+ let h="<h3>大会参加者</h3><div class='grid'>";
+ state.players.forEach(p=>{
+  h+=`<label style="font-weight:400"><input type="checkbox" style="width:auto;margin-right:6px" value="${p.id}" ${state.selected.includes(p.id)?"checked":""} onchange="toggleParticipant(${p.id},this.checked)"> ${esc(p.name)} <span class="badge">${Math.round(p.rating)}</span></label>`;
+ });
+ h+="</div>"; document.getElementById("participantSelect").innerHTML=h;
+}
+function toggleParticipant(id,on){
+ if(on&&!state.selected.includes(id))state.selected.push(id);
+ if(!on)state.selected=state.selected.filter(x=>x!=id);
+ save();
+}
+function makeRound(){
+ state.tournamentName=document.getElementById("tName").value||"大会";
+ state.round=Number(document.getElementById("round").value);
+ const ids=[...state.selected];
+ if(ids.length<2)return alert("2名以上を選択してください。");
+ if(state.matches.length){
+   const unfinished=state.matches.some(m=>m.b&&!m.result);
+   if(unfinished&&!confirm("未入力の対局があります。このまま次のラウンドを作成しますか？"))return;
+   state.matchHistory.push(...JSON.parse(JSON.stringify(state.matches)));
+ }
+ ids.sort((x,y)=>player(y).rating-player(x).rating);
+ let ms=[];
+ for(let i=0;i<ids.length-1;i+=2)ms.push({id:Date.now()+i,a:ids[i],b:ids[i+1],result:null,round:state.round});
+ if(ids.length%2)ms.push({id:Date.now()+999,a:ids[ids.length-1],b:null,result:"bye",round:state.round});
+ state.matches=ms; save();
+}
+function setResult(mid,result){
+ const m=state.matches.find(x=>x.id==mid);
+ if(!m||m.result||m.result==="bye")return;
+ const a=player(m.a),b=player(m.b);
+ const oldA=a.rating,oldB=b.rating;
+ // K=32 の標準的なElo方式を試作版の初期値として採用
+ const ea=1/(1+Math.pow(10,(oldB-oldA)/400));
+ const sa=result==="a"?1:result==="b"?0:.5;
+ const delta=32*(sa-ea);
+ a.rating=oldA+delta; b.rating=oldB-delta;
+ a.games++;b.games++;
+ if(sa===1){a.w++;b.l++}else if(sa===0){a.l++;b.w++}else{a.d++;b.d++}
+ m.result=result;m.beforeA=oldA;m.beforeB=oldB;m.deltaA=delta;m.deltaB=-delta;
+ save();
+}
+function renderMatches(){
+ document.getElementById("matchTitle").textContent=`${state.tournamentName} ― 第${state.round}回戦`;
+ if(!state.matches.length){document.getElementById("matches").innerHTML="<div class='empty'>まだ対戦カードがありません。</div>";return}
+ let h="";
+ state.matches.forEach(m=>{
+  const a=player(m.a),b=m.b?player(m.b):null;
+  if(!b){h+=`<div class="match"><div class="player"><strong>${esc(a.name)}</strong><br>R ${Math.round(a.rating)}</div><div class="vs">不戦勝</div><div class="player">―</div></div>`;return}
+  let status="";
+  if(m.result){
+   const dA=m.deltaA, dB=m.deltaB;
+   status=`<div class="notice" style="margin-top:8px;text-align:center">確定：${m.result==="a"?esc(a.name):m.result==="b"?esc(b.name):"引き分け"}　／　R変動 ${dA>=0?"+":""}${dA.toFixed(1)}・${dB>=0?"+":""}${dB.toFixed(1)}</div>`;
+  }
+  h+=`<div class="match">
+   <div class="player"><strong>${esc(a.name)}</strong><br>R ${Math.round(a.rating)}</div>
+   <div class="vs">VS<div class="result-buttons">
+    <button class="${m.result==="a"?"selected":""}" onclick="setResult(${m.id},'a')">A勝ち</button>
+    <button class="${m.result==="d"?"selected":""}" onclick="setResult(${m.id},'d')">引分</button>
+    <button class="${m.result==="b"?"selected":""}" onclick="setResult(${m.id},'b')">B勝ち</button>
+   </div></div>
+   <div class="player"><strong>${esc(b.name)}</strong><br>R ${Math.round(b.rating)}</div>${status}
+  </div>`;
+ });
+ document.getElementById("matches").innerHTML=h;
+}
+function renderRanking(){
+ let arr=[...state.players].sort((a,b)=>b.rating-a.rating);
+ let h="<table><tr><th>順位</th><th>氏名</th><th class='num'>R</th><th>勝</th><th>敗</th><th>分</th><th>対局</th></tr>";
+ arr.forEach((p,i)=>h+=`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class='num'><b>${Math.round(p.rating)}</b></td><td>${p.w}</td><td>${p.l}</td><td>${p.d}</td><td>${p.games}</td></tr>`);
+ h+="</table>";document.getElementById("rankingTable").innerHTML=h;
+ let standings=[...state.players].sort((a,b)=>{
+  const pa=a.w+a.d*.5,pb=b.w+b.d*.5;
+  return pb-pa||b.rating-a.rating;
+ });
+ h="<table><tr><th>順位</th><th>氏名</th><th>勝点</th><th>成績</th></tr>";
+ standings.forEach((p,i)=>h+=`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${(p.w+p.d*.5).toFixed(1)}</td><td>${p.w}-${p.l}-${p.d}</td></tr>`);
+ h+="</table>";document.getElementById("standingsTable").innerHTML=h;
+}
+function renderDashboard(){
+ document.getElementById("statPlayers").textContent=state.players.length;
+ document.getElementById("statGames").textContent=state.players.reduce((s,p)=>s+p.games,0)/2;
+ document.getElementById("statRating").textContent=state.players.length?Math.round(state.players.reduce((s,p)=>s+p.rating,0)/state.players.length):0;
+}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+
+function printResults(){
+ const title=state.tournamentName||"将棋大会";
+ const now=new Date().toLocaleString("ja-JP");
+ const ranking=[...state.players].sort((a,b)=>{
+   const pa=a.w+a.d*.5,pb=b.w+b.d*.5;
+   return pb-pa||b.rating-a.rating;
+ });
+ let rows="";
+ ranking.forEach((p,i)=>rows+=`<tr><td class="center">${i+1}</td><td>${esc(p.name)}</td><td class="center">${p.w}-${p.l}-${p.d}</td><td class="right">${(p.w+p.d*.5).toFixed(1)}</td><td class="right">${Math.round(p.rating)}</td></tr>`);
+
+ const all=[...(state.matchHistory||[]),...(state.matches||[])];
+ const rounds=[...new Set(all.map(m=>Number(m.round)).filter(Number.isFinite))].sort((x,y)=>x-y);
+ let sections="";
+ rounds.forEach(r=>{
+   const ms=all.filter(m=>Number(m.round)===r);
+   let rows2="";
+   ms.forEach((m,i)=>{
+     const p1=player(m.a),p2=m.b?player(m.b):null;
+     if(!p1)return;
+     if(!p2){rows2+=`<tr><td class="center">${i+1}</td><td>${esc(p1.name)}</td><td class="center">不戦勝</td><td class="right">―</td></tr>`;return;}
+     let result="未入力";
+     if(m.result==="a")result=`${esc(p1.name)} 勝ち`;
+     if(m.result==="b")result=`${esc(p2.name)} 勝ち`;
+     if(m.result==="d")result="引き分け";
+     const d=m.deltaA==null?"―":`${m.deltaA>=0?"+":""}${m.deltaA.toFixed(1)}`;
+     rows2+=`<tr><td class="center">${i+1}</td><td>${esc(p1.name)}<br>${esc(p2.name)}</td><td class="center">${result}</td><td class="right">${d}</td></tr>`;
+   });
+   sections+=`<h2>第${r}回戦 対局結果</h2><table><tr><th>No.</th><th>対局者</th><th>結果</th><th>R変動（A側）</th></tr>${rows2}</table>`;
+ });
+
+ document.getElementById("printArea").innerHTML=`<div class="print-page">
+ <h1>${esc(title)}</h1><div class="date">大会結果　印刷日時：${esc(now)}</div>
+ <h2>大会順位</h2><table><tr><th>順位</th><th>氏名</th><th>成績</th><th>勝点</th><th>レーティング</th></tr>${rows}</table>
+ ${sections||"<p>対局結果なし</p>"}
+ <div class="footer">将棋道場 大会・レーティングシステム 試作版</div></div>`;
+ window.print();
+}
+function renderAll(){renderPlayers();renderParticipantSelect();renderMatches();renderRanking();renderDashboard()}
+renderAll();
+</script>
+</body>
+</html>
